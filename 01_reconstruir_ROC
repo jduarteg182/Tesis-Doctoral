@@ -1,0 +1,47 @@
+library(ENMeval)
+library(maxnet)
+root <- '.'
+out <- 'reproduccion_ROC'
+dir.create(out,recursive=TRUE,showWarnings=FALSE)
+enm <- ENMeval::enm.maxnet
+metrics <- list()
+for(s in c('talpoida','benedicti')) {
+ e <- readRDS(paste0('ENMeval_original_',s,'.rds'))
+ settings <- e@other.settings
+ settings$doClamp <- e@doClamp
+ tune <- if(s=='talpoida') data.frame(fc='LQH',rm=1) else data.frame(fc='L',rm=4)
+ id <- if(s=='talpoida') 'fc.LQH_rm.1' else 'fc.L_rm.4'
+ orig <- e@results.partitions[e@results.partitions$tune.args==id,]
+ preds <- list(); curves <- list()
+ for(k in sort(unique(e@occs.grp))) {
+  ot <- e@occs[e@occs.grp!=k,-c(1,2),drop=FALSE]
+  ov <- e@occs[e@occs.grp==k,-c(1,2),drop=FALSE]
+  bt <- e@bg[e@bg.grp!=k,-c(1,2),drop=FALSE]
+  bv <- e@bg[e@bg.grp==k,-c(1,2),drop=FALSE]
+  if(e@doClamp) {
+   vz <- ENMeval:::clamp.vars(rbind(ov,bv),rbind(ot,bt),left=e@clamp.directions$left,right=e@clamp.directions$right,categoricals=NULL)
+   ov <- vz[seq_len(nrow(ov)),,drop=FALSE]
+   # Reproduce literalmente el subconjunto utilizado por ENMeval 2.0.5.2
+   # en cv.enm; conserva su fondo efectivo, sin corregir el an\u00e1lisis original.
+   if(nrow(bv)>0) bv <- vz[(nrow(ov)+1):nrow(bv),,drop=FALSE]
+  }
+  m <- do.call(enm@fun,enm@args(ot,bt,tune,settings))
+  pp <- enm@predict(m,ov,settings)
+  bb <- c(enm@predict(m,bt,settings),if(nrow(bv)) enm@predict(m,bv,settings) else numeric())
+  rr <- pROC::roc(c(rep(1,length(pp)),rep(0,length(bb))),c(pp,bb),levels=c(0,1),direction='<',quiet=TRUE)
+  auc <- as.numeric(pROC::auc(rr)); expected <- orig$auc.val[orig$fold==k]
+  print(c(species=s,fold=k,auc=auc,original=expected,delta=auc-expected))
+  metrics[[paste(s,k)]] <- data.frame(species=s,fold=k,n_presence=length(pp),n_background=length(bb),auc=auc,original_auc=expected,difference=auc-expected)
+  bgrows <- c(which(e@bg.grp!=k),head(which(e@bg.grp==k),nrow(bv)))
+  preds[[k]] <- rbind(data.frame(species=s,fold=k,role='presencia_evaluacion',source_row=which(e@occs.grp==k),e@occs[e@occs.grp==k,1:2],prediction=pp),data.frame(species=s,fold=k,role='fondo_evaluacion',source_row=bgrows,e@bg[bgrows,1:2],prediction=bb))
+  curves[[k]] <- data.frame(species=s,fold=k,fpr=1-rr$specificities,tpr=rr$sensitivities,threshold=rr$thresholds)
+  saveRDS(m,file.path(out,paste0('modelo_reconstruido_',s,'_particion_',k,'.rds')))
+ }
+ write.csv(do.call(rbind,preds),file.path(out,paste0('ROC_predicciones_',s,'.csv')),row.names=FALSE)
+ write.csv(do.call(rbind,curves),file.path(out,paste0('ROC_curvas_',s,'.csv')),row.names=FALSE)
+ write.csv(data.frame(e@occs,partition=e@occs.grp),file.path(out,paste0('presencias_calibracion_',s,'.csv')),row.names=FALSE)
+ write.csv(data.frame(e@bg,partition=e@bg.grp),file.path(out,paste0('fondo_original_',s,'.csv')),row.names=FALSE)
+ saveRDS(e,file.path(out,paste0('ENMeval_original_',s,'.rds')))
+}
+write.csv(do.call(rbind,metrics),file.path(out,'ROC_verificacion_AUC.csv'),row.names=FALSE)
+capture.output(sessionInfo(),file=file.path(out,'sessionInfo_reconstruccion.txt'))
