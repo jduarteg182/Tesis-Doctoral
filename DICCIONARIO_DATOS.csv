@@ -1,0 +1,17 @@
+﻿archivo,campo,descripcion
+presencias_calibracion_*.csv,"longitude, latitude",Coordenadas de la celda ambiental original en grados decimales; WGS 84.
+presencias_calibracion_*.csv; fondo_original_*.csv,partition,"Grupo original de ENMeval. Fondo benedicti: 0, sin partición espacial."
+*.csv,MARSPEC_*,Valores ambientales ya convertidos a unidades físicas; véase el diccionario original de variables en fuentes.
+ROC_predicciones_*.csv,species,Especie: talpoida o benedicti.
+ROC_predicciones_*.csv,fold,Partición de validación interna.
+ROC_predicciones_*.csv,role,presencia_evaluacion o fondo_evaluacion; el fondo no es ausencia comprobada.
+ROC_predicciones_*.csv,source_row,"Fila, empezando en 1, de las presencias o del fondo original de esa especie."
+ROC_predicciones_*.csv,prediction,Predicción cloglog del modelo ajustado sin las presencias de la partición evaluada.
+ROC_curvas_*.csv,threshold,Umbral de clasificación; los extremos infinitos representan clasificar ningún registro o todos.
+ROC_curvas_*.csv,tpr,Sensibilidad: fracción de presencias evaluadas por encima del umbral.
+ROC_curvas_*.csv,fpr,Fracción del fondo por encima del umbral; no una tasa empírica sobre ausencias verificadas.
+ROC_verificacion_AUC.csv,"auc, original_auc, difference","AUC reconstruido, archivado y su diferencia; nueve comparaciones."
+predicciones_finales_3870_celdas.csv,cell_key,Identificador de celda formado por longitud y latitud con seis decimales.
+predicciones_finales_3870_celdas.csv,"Emerita_talpoida, Emerita_benedicti",Predicciones cloglog de los modelos reajustados de 194 y 11 presencias.
+predicciones_finales_3870_celdas.csv,*_clamping; *_n_predictors_clamped,Indicador y número de predictores restringidos al intervalo de calibración.
+fuentes/*,archivos originales,Nombres y campos preservados; consultar sus metadatos y el script histórico.
